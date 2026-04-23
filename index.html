@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sentinel-Pose | Privacy-First Edge AI Posture Analyzer</title>
+  <meta name="description" content="Real-time posture analysis powered by on-device AI. No cloud. No data leaves your device. Privacy by Design." />
+  <meta name="keywords" content="posture analysis, edge AI, privacy, TensorFlow, MoveNet, real-time, physical therapy" />
+  <meta name="theme-color" content="#0a0e1a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <!-- TensorFlow.js via CDN (avoids Vite bundling issues with @mediapipe/pose) -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"></script>
+</head>
+<body>
+  <!-- ===== LOADING SCREEN ===== -->
+  <div id="loading-screen" class="loading-screen">
+    <div class="loading-content">
+      <div class="loading-logo">
+        <div class="logo-ring"></div>
+        <div class="logo-ring"></div>
+        <div class="logo-ring"></div>
+        <svg class="logo-icon" viewBox="0 0 64 64" fill="none">
+          <path d="M32 8C32 8 20 20 20 32C20 44 32 56 32 56C32 56 44 44 44 32C44 20 32 8 32 8Z" stroke="currentColor" stroke-width="2" fill="none"/>
+          <circle cx="32" cy="20" r="3" fill="currentColor"/>
+          <line x1="32" y1="26" x2="32" y2="40" stroke="currentColor" stroke-width="2"/>
+          <line x1="24" y1="30" x2="32" y2="26" stroke="currentColor" stroke-width="2"/>
+          <line x1="40" y1="30" x2="32" y2="26" stroke="currentColor" stroke-width="2"/>
+          <line x1="28" y1="48" x2="32" y2="40" stroke="currentColor" stroke-width="2"/>
+          <line x1="36" y1="48" x2="32" y2="40" stroke="currentColor" stroke-width="2"/>
+        </svg>
+      </div>
+      <h1 class="loading-title">SENTINEL-POSE</h1>
+      <p class="loading-subtitle">Initializing Edge AI Engine...</p>
+      <div class="loading-bar-track">
+        <div class="loading-bar-fill" id="loading-bar"></div>
+      </div>
+      <p class="loading-status" id="loading-status">Loading TensorFlow.js...</p>
+    </div>
+  </div>
+
+  <!-- ===== MAIN APPLICATION ===== -->
+  <div id="app" class="app hidden">
+    <!-- ===== HEADER ===== -->
+    <header class="header">
+      <div class="header-left">
+        <div class="logo-mark">
+          <svg viewBox="0 0 32 32" fill="none" class="header-logo-svg">
+            <circle cx="16" cy="8" r="2.5" fill="currentColor"/>
+            <line x1="16" y1="12" x2="16" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <line x1="10" y1="15" x2="16" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <line x1="22" y1="15" x2="16" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <line x1="12" y1="28" x2="16" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <line x1="20" y1="28" x2="16" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="header-title-group">
+          <h1 class="header-title">Sentinel-Pose</h1>
+          <span class="header-badge">EDGE AI</span>
+        </div>
+      </div>
+      <div class="header-center">
+        <div class="mode-switcher" id="mode-switcher">
+          <button class="mode-btn active" data-mode="ergonomic" id="mode-ergonomic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>Ergonomic</span>
+          </button>
+          <button class="mode-btn" data-mode="exercise" id="mode-exercise">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>
+            <span>Exercise</span>
+          </button>
+          <button class="mode-btn" data-mode="gait" id="mode-gait">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><path d="M10 22l4-12m-6-2l2 4 4-4m-4 8l-4 6m8-6l4 6"/></svg>
+            <span>Gait</span>
+          </button>
+          <button class="mode-btn" data-mode="calibrate" id="mode-calibrate">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+            <span>Calibrate</span>
+          </button>
+          <div class="mode-indicator" id="mode-indicator"></div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="privacy-indicator" id="privacy-indicator">
+          <div class="privacy-dot"></div>
+          <span>On-Device</span>
+        </div>
+        <button class="icon-btn" id="settings-btn" aria-label="Settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main class="main-content">
+      <!-- Camera Viewport -->
+      <div class="camera-section">
+        <div class="camera-viewport" id="camera-viewport">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="canvas"></canvas>
+          <div class="camera-overlay" id="camera-overlay">
+            <div class="camera-overlay-content">
+              <svg viewBox="0 0 64 64" fill="none" class="camera-icon">
+                <rect x="6" y="14" width="40" height="32" rx="4" stroke="currentColor" stroke-width="2"/>
+                <path d="M46 24l12-6v28l-12-6V24z" stroke="currentColor" stroke-width="2"/>
+              </svg>
+              <p>Click to enable camera</p>
+              <span class="camera-privacy-note">100% on-device processing · No data uploaded</span>
+            </div>
+          </div>
+          <!-- FPS & Latency Badge -->
+          <div class="perf-badge" id="perf-badge">
+            <span id="fps-display">-- FPS</span>
+            <span class="perf-sep">·</span>
+            <span id="latency-display">--ms</span>
+          </div>
+          <!-- Posture Alert Overlay -->
+          <div class="posture-alert" id="posture-alert">
+            <span class="alert-icon">⚠</span>
+            <span class="alert-text" id="alert-text">Straighten your back</span>
+          </div>
+        </div>
+        <!-- Camera Controls -->
+        <div class="camera-controls">
+          <button class="ctrl-btn" id="btn-start-camera" aria-label="Start Camera">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span>Start</span>
+          </button>
+          <button class="ctrl-btn danger" id="btn-stop-camera" aria-label="Stop Camera" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            <span>Stop</span>
+          </button>
+          <button class="ctrl-btn" id="btn-flip-camera" aria-label="Flip Camera">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            <span>Flip</span>
+          </button>
+          <button class="ctrl-btn" id="btn-export-session" aria-label="Export Session">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dashboard Panels -->
+      <aside class="dashboard">
+        <!-- Posture Score Card -->
+        <div class="card score-card" id="score-card">
+          <div class="card-header">
+            <h2>Posture Score</h2>
+            <span class="card-badge" id="score-trend">--</span>
+          </div>
+          <div class="score-ring-container">
+            <svg viewBox="0 0 160 160" class="score-ring" id="score-ring">
+              <circle cx="80" cy="80" r="70" class="score-ring-bg"/>
+              <circle cx="80" cy="80" r="70" class="score-ring-fill" id="score-ring-fill"
+                stroke-dasharray="439.82" stroke-dashoffset="439.82"/>
+            </svg>
+            <div class="score-value" id="score-value">--</div>
+            <div class="score-label" id="score-label">Waiting...</div>
+          </div>
+          <div class="score-details" id="score-details">
+            <div class="detail-item">
+              <span class="detail-label">Shoulders</span>
+              <div class="detail-bar"><div class="detail-bar-fill" id="shoulder-bar" style="width:0%"></div></div>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Head Tilt</span>
+              <div class="detail-bar"><div class="detail-bar-fill" id="head-bar" style="width:0%"></div></div>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Back Align</span>
+              <div class="detail-bar"><div class="detail-bar-fill" id="back-bar" style="width:0%"></div></div>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Lean</span>
+              <div class="detail-bar"><div class="detail-bar-fill" id="lean-bar" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Corrections Feed -->
+        <div class="card corrections-card">
+          <div class="card-header">
+            <h2>Live Corrections</h2>
+            <button class="card-action" id="clear-corrections">Clear</button>
+          </div>
+          <div class="corrections-list" id="corrections-list">
+            <div class="correction-empty">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="empty-icon"><path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <p>No corrections yet. Start the camera to begin analysis.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exercise Panel (hidden by default) -->
+        <div class="card exercise-card hidden" id="exercise-panel">
+          <div class="card-header">
+            <h2>Exercise Guide</h2>
+          </div>
+          <div class="exercise-selector" id="exercise-selector">
+            <button class="exercise-btn" data-exercise="squat">🏋️ Squats</button>
+            <button class="exercise-btn" data-exercise="shoulder-raise">💪 Shoulder Raises</button>
+            <button class="exercise-btn" data-exercise="neck-stretch">🧘 Neck Stretch</button>
+            <button class="exercise-btn" data-exercise="standing">🧍 Standing Posture</button>
+          </div>
+          <div class="exercise-info" id="exercise-info">
+            <div class="exercise-stats">
+              <div class="stat-item">
+                <span class="stat-value" id="rep-count">0</span>
+                <span class="stat-label">Reps</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-value" id="form-score">--</span>
+                <span class="stat-label">Form</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-value" id="exercise-time">0:00</span>
+                <span class="stat-label">Time</span>
+              </div>
+            </div>
+            <div class="exercise-feedback" id="exercise-feedback">
+              <p>Select an exercise to begin</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Gait Analysis Panel (hidden by default) -->
+        <div class="card gait-card hidden" id="gait-panel">
+          <div class="card-header">
+            <h2>Gait Analysis</h2>
+            <div class="sensor-status" id="sensor-status">
+              <div class="sensor-dot unavailable" id="sensor-dot"></div>
+              <span id="sensor-status-text">Sensors Off</span>
+            </div>
+          </div>
+
+          <!-- Sensor Enable Button (for iOS permission + desktop prompt) -->
+          <button class="gait-enable-btn" id="btn-enable-sensors">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+            <span>Enable Motion Sensors</span>
+          </button>
+
+          <!-- Accelerometer Waveform -->
+          <div class="waveform-container" id="waveform-container">
+            <div class="waveform-label">Accelerometer</div>
+            <canvas id="gait-waveform-canvas"></canvas>
+          </div>
+
+          <!-- Gait Score -->
+          <div class="gait-score-section">
+            <div class="gait-score-ring-container">
+              <svg viewBox="0 0 120 120" class="gait-score-ring" id="gait-score-ring">
+                <circle cx="60" cy="60" r="50" class="gait-ring-bg"/>
+                <circle cx="60" cy="60" r="50" class="gait-ring-fill" id="gait-ring-fill"
+                  stroke-dasharray="314.16" stroke-dashoffset="314.16"/>
+              </svg>
+              <div class="gait-score-value" id="gait-score-value">--</div>
+              <div class="gait-score-label" id="gait-score-label">Gait Score</div>
+            </div>
+          </div>
+
+          <!-- Gait Metrics -->
+          <div class="gait-metrics">
+            <div class="gait-metric-card">
+              <span class="gait-metric-icon">🦶</span>
+              <span class="gait-metric-value" id="gait-step-count">0</span>
+              <span class="gait-metric-label">Steps</span>
+            </div>
+            <div class="gait-metric-card">
+              <span class="gait-metric-icon">🎵</span>
+              <span class="gait-metric-value" id="gait-cadence">--</span>
+              <span class="gait-metric-label">Cadence (SPM)</span>
+            </div>
+            <div class="gait-metric-card">
+              <span class="gait-metric-icon">⚖️</span>
+              <span class="gait-metric-value" id="gait-symmetry">--</span>
+              <span class="gait-metric-label">Symmetry %</span>
+            </div>
+            <div class="gait-metric-card">
+              <span class="gait-metric-icon">🎯</span>
+              <span class="gait-metric-value" id="gait-balance">--</span>
+              <span class="gait-metric-label">Balance</span>
+            </div>
+          </div>
+
+          <!-- Detail Bars -->
+          <div class="gait-details">
+            <div class="detail-item">
+              <span class="detail-label">Cadence</span>
+              <div class="detail-bar"><div class="detail-bar-fill" id="gait-cadence-bar" style="width:0%"></div></div>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Symmetry</span>
+              <div class="detail-bar"><div class="detail-bar-fill" id="gait-symmetry-bar" style="width:0%"></div></div>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Balance</span>
+              <div class="detail-bar"><div class="detail-bar-fill" id="gait-balance-bar" style="width:0%"></div></div>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Regularity</span>
+              <div class="detail-bar"><div class="detail-bar-fill" id="gait-regularity-bar" style="width:0%"></div></div>
+            </div>
+          </div>
+
+          <!-- Gait Feedback -->
+          <div class="gait-feedback" id="gait-feedback">
+            <p>Enable sensors and start walking to begin gait analysis.</p>
+          </div>
+
+          <!-- Walking Detection Indicator -->
+          <div class="walking-indicator hidden" id="walking-indicator">
+            <div class="walking-pulse"></div>
+            <span>Walking Detected</span>
+          </div>
+        </div>
+
+        <!-- Privacy Dashboard -->
+        <div class="card privacy-card">
+          <div class="card-header">
+            <h2>Privacy Dashboard</h2>
+            <div class="shield-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+            </div>
+          </div>
+          <div class="privacy-stats">
+            <div class="privacy-stat">
+              <span class="privacy-stat-value" id="frames-processed">0</span>
+              <span class="privacy-stat-label">Frames Processed</span>
+            </div>
+            <div class="privacy-stat">
+              <span class="privacy-stat-value" id="frames-deleted">0</span>
+              <span class="privacy-stat-label">Frames Deleted</span>
+            </div>
+            <div class="privacy-stat">
+              <span class="privacy-stat-value green" id="data-retained">0 B</span>
+              <span class="privacy-stat-label">Data Retained (text only)</span>
+            </div>
+            <div class="privacy-stat">
+              <span class="privacy-stat-value" id="cloud-uploads">0</span>
+              <span class="privacy-stat-label">Cloud Uploads</span>
+            </div>
+          </div>
+          <div class="privacy-timeline" id="privacy-timeline">
+            <div class="timeline-event">
+              <div class="timeline-dot"></div>
+              <span>System initialized — zero data stored</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Session Stats -->
+        <div class="card session-card">
+          <div class="card-header">
+            <h2>Session</h2>
+          </div>
+          <div class="session-stats">
+            <div class="session-stat">
+              <span class="session-stat-label">Duration</span>
+              <span class="session-stat-value" id="session-duration">0:00</span>
+            </div>
+            <div class="session-stat">
+              <span class="session-stat-label">Avg Score</span>
+              <span class="session-stat-value" id="avg-score">--</span>
+            </div>
+            <div class="session-stat">
+              <span class="session-stat-label">Corrections</span>
+              <span class="session-stat-value" id="total-corrections">0</span>
+            </div>
+            <div class="session-stat">
+              <span class="session-stat-label">Best Streak</span>
+              <span class="session-stat-value" id="best-streak">0s</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- ===== SETTINGS MODAL ===== -->
+    <div class="modal-overlay hidden" id="settings-modal">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Settings</h2>
+          <button class="modal-close" id="settings-close">&times;</button>
+        </div>
+        <div class="modal-body">
+          <div class="setting-group">
+            <label class="setting-label">Sensitivity</label>
+            <input type="range" min="1" max="10" value="5" class="setting-range" id="sensitivity-slider" />
+            <div class="setting-range-labels"><span>Lenient</span><span>Strict</span></div>
+          </div>
+          <div class="setting-group">
+            <label class="setting-label">Alert Frequency</label>
+            <select class="setting-select" id="alert-frequency">
+              <option value="1000">Every second</option>
+              <option value="3000" selected>Every 3 seconds</option>
+              <option value="5000">Every 5 seconds</option>
+              <option value="10000">Every 10 seconds</option>
+            </select>
+          </div>
+          <div class="setting-group">
+            <label class="setting-label">Skeleton Overlay</label>
+            <div class="setting-toggle">
+              <input type="checkbox" id="show-skeleton" checked />
+              <label for="show-skeleton" class="toggle-label"></label>
+            </div>
+          </div>
+          <div class="setting-group">
+            <label class="setting-label">Sound Alerts</label>
+            <div class="setting-toggle">
+              <input type="checkbox" id="sound-alerts" />
+              <label for="sound-alerts" class="toggle-label"></label>
+            </div>
+          </div>
+          <div class="setting-group">
+            <label class="setting-label">Model</label>
+            <select class="setting-select" id="model-select">
+              <option value="lightning" selected>MoveNet Lightning (Fast)</option>
+              <option value="thunder">MoveNet Thunder (Accurate)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

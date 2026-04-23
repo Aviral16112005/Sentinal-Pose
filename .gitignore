@@ -1,0 +1,41 @@
+# Dependencies
+node_modules
+
+# Build output
+dist
+dist-ssr
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Environment
+*.local
+.env
+.env.*
+
+# ML Pipeline outputs (large model files)
+ml_pipeline/optimized_models/
+ml_pipeline/pruned_models/
+ml_pipeline/distilled_models/
+ml_pipeline/__pycache__/
+__pycache__/
+*.pyc
+*.pyo
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+Thumbs.db

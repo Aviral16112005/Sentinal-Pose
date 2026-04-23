@@ -1,0 +1,26 @@
+{
+  "name": "sentinel-pose",
+  "version": "1.0.0",
+  "description": "Privacy-first edge AI posture analyzer. Real-time pose detection powered by TensorFlow.js and MoveNet, with IMU-based gait analysis. No cloud, no data leaves your device.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "edge-ai",
+    "posture-analysis",
+    "tensorflow-js",
+    "movenet",
+    "privacy",
+    "gait-analysis",
+    "pose-detection",
+    "on-device-ai"
+  ],
+  "author": "Aviral Arora",
+  "license": "MIT",
+  "devDependencies": {
+    "vite": "^8.0.4"
+  }
+}
